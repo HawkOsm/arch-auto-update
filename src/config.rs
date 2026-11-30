@@ -12,12 +12,16 @@ pub const DEFAULT_TOML: &str = include_str!("../deploy/config.toml");
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct Config {
+    pub cycle_days: u64,
+    pub max_minutes_per_run: u64,
     pub hold: Vec<String>,
-    pub install_window: String,
     pub require_ac: bool,
+    pub download_on_battery: bool,
     pub min_free_gib: u64,
     pub check_news: bool,
     pub notify_user: String,
+    pub notify_on_success: bool,
+    pub stuck_notify_days: u64,
 }
 
 impl Config {
@@ -40,26 +44,14 @@ impl Config {
                 "fix the line shown above; compare with the defaults in the update-handler README",
             )
         })?;
-        cfg.window()?; // validate early
+        if cfg.cycle_days == 0 || cfg.max_minutes_per_run == 0 {
+            return Err(Problem::new(
+                format!("the config file {} has a zero time setting", path.display()),
+                "cycle_days and max_minutes_per_run must be at least 1",
+                "edit them in the config file (defaults: cycle_days = 7, max_minutes_per_run = 30)",
+            ));
+        }
         Ok((cfg, from_file))
-    }
-
-    /// Parsed install window as minutes since midnight (start, end).
-    pub fn window(&self) -> Res<(u32, u32)> {
-        let bad = || {
-            Problem::new(
-                format!("install_window = \"{}\" is not a valid time range", self.install_window),
-                "it must look like \"HH:MM-HH:MM\", e.g. \"02:00-07:00\"",
-                "edit install_window in the config file",
-            )
-        };
-        let (a, b) = self.install_window.split_once('-').ok_or_else(bad)?;
-        let parse = |s: &str| -> Option<u32> {
-            let (h, m) = s.trim().split_once(':')?;
-            let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
-            (h < 24 && m < 60).then_some(h * 60 + m)
-        };
-        Ok((parse(a).ok_or_else(bad)?, parse(b).ok_or_else(bad)?))
     }
 
     /// Patterns in `hold` that match this package name.
@@ -108,7 +100,7 @@ mod tests {
     #[test]
     fn defaults_parse() {
         let c: Config = toml::from_str(DEFAULT_TOML).unwrap();
-        assert_eq!(c.window().unwrap(), (120, 420));
+        assert_eq!((c.cycle_days, c.max_minutes_per_run), (7, 30));
         assert!(c.held_by("linux-lts").is_some());
         assert!(c.held_by("firefox").is_none());
     }

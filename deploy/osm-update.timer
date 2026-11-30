@@ -1,10 +1,12 @@
 [Unit]
-Description=Run osm-update nightly (and catch up after the laptop was off)
+Description=Wake osm-update hourly; it decides itself whether a weekly cycle step is due
 
 [Timer]
-OnCalendar=*-*-* 03:30
-RandomizedDelaySec=20min
+# Every hour the laptop is on. Most wakes do nothing and exit in milliseconds.
+OnCalendar=hourly
+# A wake missed while the laptop was off or asleep runs right after boot/resume.
 Persistent=true
+RandomizedDelaySec=5min
 
 [Install]
 WantedBy=timers.target

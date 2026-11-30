@@ -1,38 +1,51 @@
 # osm-update
 
-Background Arch update handler. A ~700 KB Rust binary started by a systemd
-timer; it runs, does its job, and exits. Nothing stays in memory.
-It takes **no arguments**:
+Background Arch update handler. A ~700 KB Rust binary, no arguments, nothing
+running between wakes.
 
-| Who runs it | What it does |
+## How it works
+
+The systemd timer wakes it **every hour the laptop is on** (a wake missed while
+off or asleep runs right after boot/resume). Each wake does one small step of
+an **update cycle** and exits:
+
+| Cycle phase | What a wake does |
 |---|---|
-| root (the timer, or `sudo osm-update`) | pre-download, then install if every rule allows; record and notify |
-| you (`osm-update`) | preview of what the next run would do, plus the last run's result. Changes nothing |
+| **Done** | Nothing, until `cycle_days` (7) after the last cycle **started**. Not tied to a clock time, so it works however rarely the laptop is on at night |
+| **Downloading** | Downloads for at most `max_minutes_per_run` (30), keeping every finished package. Shutdown, sleep or a dead connection only pause it: the next wake continues with what's missing. When everything is downloaded: install, or hold |
+| **Held** | Nothing. The batch contains a protected package (kernel, NVIDIA, tuxedo, firmware, mesa, Hyprland, Qt, systemd, glibc…) or there's new Arch news. You get **one** notification; running `sudo pacman -Syu` yourself ends the cycle |
 
-## What a run does (nightly ~03:30, or at the next boot if the laptop was off)
+**Installing** happens only when everything is downloaded, nothing is held,
+and the laptop is on AC. It takes minutes, because nothing is left to download, and
+runs under a systemd *block* inhibitor: closing the lid, the power key or a
+normal shutdown wait until it's done. Only holding the power button can
+still interrupt it.
 
-1. Lists pending updates through `checkupdates` (a private copy of the package
-   database, so your real one is never half-synced).
-2. **Pre-downloads** them, so installing takes minutes, not an hour.
-3. Decides whether to install:
-   - **Held** if any update matches a `hold` rule (kernel, NVIDIA, tuxedo,
-     firmware, mesa, Hyprland, Qt, systemd, glibc…) or Arch news was posted
-     after your last full upgrade. The whole batch waits for you, because Arch
-     has no safe one-app-at-a-time updates. Running `sudo pacman -Syu`
-     yourself clears the hold.
-   - **Deferred** if on battery or outside `install_window`.
-   - Otherwise it **installs** with `pacman -Syu --noconfirm`.
-4. After installing, lists programs still running old code ("restart
-   Spotify") and new `.pacnew` config files (never merged automatically).
-5. Writes `/var/lib/osm-update/status.json` and sends a desktop notification
-   for installed / held / failed. Up-to-date and deferred runs stay silent.
+**You hear nothing** unless something needs you:
+- a held batch (once per cycle)
+- a failed install (once per cycle; it then waits instead of retrying hourly)
+- no download progress for `stuck_notify_days` (3), e.g. internet down for days
+- an interrupted earlier install (stale pacman lock after a power cut)
+
+Slow or dropped internet is not an error. That wake stops, logs it quietly,
+and the next one continues.
+
+## See what it's doing
+
+```bash
+osm-update                 # as your user: cycle state, next step, pending list, last result
+journalctl -u osm-update   # what each wake did
+```
+
+State lives in `/var/lib/osm-update/` (`cycle.json`, `status.json`), written
+atomically so a power cut can't corrupt it.
 
 Every error says **what** happened, **why**, and the **fix**:
 
 ```
-error: pacman is busy (its database is locked)
-  why: /var/lib/pacman/db.lck exists: another pacman/yay is running, or one crashed and left the lock behind
-  fix: if no pacman or yay is running (check: pgrep -a 'pacman|yay'), remove the stale lock with: sudo rm /var/lib/pacman/db.lck
+error: an earlier package install was interrupted
+  why: /var/lib/pacman/db.lck exists but no pacman is running: a transaction was cut off (power loss or crash), so some packages may be half-upgraded
+  fix: finish it by hand: sudo rm /var/lib/pacman/db.lck && sudo pacman -Syu
 ```
 
 ## Install
@@ -43,15 +56,21 @@ sudo bash deploy/install.sh
 ```
 
 Rules: `/etc/osm-update/config.toml`, copied from `deploy/config.toml` on
-first install (your edits are kept on reinstall). The same file is built into
-the binary as the fallback. The undo steps are at the top of
+first install (your edits are kept on reinstall). The undo steps are at the top of
 `deploy/install.sh`.
+
+## Tests
+
+`cargo test`: wildcard rules, default config, cache detection (only finished
+files of the new version count; `.part` and `.sig` don't), and the time cap
+stopping the whole process group (so pacman stops too, not just its parent).
 
 ## Known limits (v1)
 
 - AUR packages are not handled yet; update them yourself with `yay -Sua`.
-- With the default hold list, most batches will be held, because firmware,
-  mesa or the kernel change almost every week. Held batches are already
-  downloaded, so `sudo pacman -Syu` is quick. Loosen the list once you trust it.
-- Between the check and the install, the mirrors could publish one more
-  update. A held package slipping through that gap is unlikely but possible.
+- With the default hold list most weekly batches will be held, because firmware,
+  mesa or the kernel change almost every week. They're already downloaded, so
+  `sudo pacman -Syu` is quick. Loosen the list once you trust it.
+- Pulling the plug or holding the power button during the few install
+  minutes can still interrupt pacman. The next wake detects that and tells
+  you how to finish.

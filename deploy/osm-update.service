@@ -1,5 +1,5 @@
 [Unit]
-Description=osm-update: pre-download and (when safe) install Arch updates
+Description=osm-update: one step of the weekly Arch update cycle
 Documentation=file:///home/osm/Projects/Tools/computer-check/update-handler/README.md
 Wants=network-online.target
 After=network-online.target
@@ -7,6 +7,8 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/osm-update
+# Downloads stop on their own after max_minutes_per_run; this is only a backstop.
+TimeoutStartSec=2h
 # Stay out of the way: lowest CPU and disk priority.
 Nice=19
 IOSchedulingClass=idle

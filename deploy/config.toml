@@ -1,5 +1,18 @@
 # osm-update rules, installed to /etc/osm-update/config.toml.
 # Edit, then preview the effect by running  osm-update  as your normal user.
+#
+# How it works: the timer wakes it every hour the laptop is on. Most wakes do
+# nothing. Every `cycle_days` (counted from when the last cycle STARTED, not a
+# clock time) a new update cycle begins. A cycle downloads piece by piece
+# across as many wakes as it needs (shutdowns and slow internet are fine),
+# then installs once everything is downloaded.
+
+# Days between update cycles, counted from the start of the previous one.
+cycle_days = 7
+
+# Each wake downloads for at most this long, then stops and continues on the
+# next wake. Keeps a slow connection from being hogged for hours.
+max_minutes_per_run = 30
 
 # Packages that must never be upgraded unattended. If any pending update
 # matches, the WHOLE batch is held (Arch does not allow partial upgrades) and
@@ -14,12 +27,9 @@ hold = [
   "mkinitcpio", "intel-ucode", "pacman",
 ]
 
-# Installs only happen inside this local-time window ("HH:MM-HH:MM", may wrap
-# past midnight). Outside it, updates are only pre-downloaded.
-install_window = "02:00-07:00"
-
-# Never install on battery.
+# Installing only happens on AC power. Downloading may also run on battery.
 require_ac = true
+download_on_battery = true
 
 # Minimum free space on /var/cache/pacman before downloading or installing.
 min_free_gib = 3
@@ -28,5 +38,9 @@ min_free_gib = 3
 # run  sudo pacman -Syu  yourself, and the hold clears on its own.
 check_news = true
 
-# Desktop user to notify after a run (leave empty to disable notifications).
+# Desktop notifications go to this user (empty = never notify). By default you
+# are only told when something needs you: a held batch, a failure, or a cycle
+# stuck without progress for `stuck_notify_days`.
 notify_user = "osm"
+notify_on_success = false
+stuck_notify_days = 3
