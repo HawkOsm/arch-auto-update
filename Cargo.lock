@@ -181,6 +181,7 @@ name = "osm-update"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "libc",
  "roxmltree",
  "serde",
  "serde_json",

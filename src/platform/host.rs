@@ -1,9 +1,20 @@
-//! Machine checks: power, disk space, new .pacnew files, stale processes.
+//! The rest of the real machine: power, disk space, new .pacnew files,
+//! programs running old code, and desktop notifications.
 
 use crate::problem::{Problem, Res};
 use std::collections::BTreeMap;
 use std::fs;
 use std::process::Command;
+
+/// true if this process runs as root (user id 0, from the kernel's
+/// /proc/self/status). If that can't be read: false, the harmless answer
+/// (preview mode changes nothing).
+pub fn is_root() -> bool {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| s.lines().find(|l| l.starts_with("Uid:")).map(|l| l.split_whitespace().nth(1) == Some("0")))
+        .unwrap_or(false)
+}
 
 /// true if on AC (or the machine has no mains supply entry at all).
 pub fn on_ac() -> bool {
@@ -26,20 +37,15 @@ pub fn free_gib(path: &str) -> Res<u64> {
         Problem::new("could not measure free disk space", e.to_string(), "df (coreutils) should always exist; check PATH")
     })?;
     let text = String::from_utf8_lossy(&out.stdout);
-    text.lines()
-        .nth(1)
-        .and_then(|l| l.trim().parse::<u64>().ok())
-        .map(|b| b / (1 << 30))
-        .ok_or_else(|| Problem::new("could not read free disk space", format!("df printed: {text}"), format!("run: df -h {path}")))
+    text.lines().nth(1).and_then(|l| l.trim().parse::<u64>().ok()).map(|b| b / (1 << 30)).ok_or_else(|| {
+        Problem::new("could not read free disk space", format!("df printed: {text}"), format!("run: df -h {path}"))
+    })
 }
 
 pub fn pacnew_files() -> Vec<String> {
-    let out = Command::new("find")
-        .args(["/etc", "-xdev", "-name", "*.pacnew", "-type", "f"])
-        .output();
-    let mut v: Vec<String> = out
-        .map(|o| String::from_utf8_lossy(&o.stdout).lines().map(str::to_string).collect())
-        .unwrap_or_default();
+    let out = Command::new("find").args(["/etc", "-xdev", "-name", "*.pacnew", "-type", "f"]).output();
+    let mut v: Vec<String> =
+        out.map(|o| String::from_utf8_lossy(&o.stdout).lines().map(str::to_string).collect()).unwrap_or_default();
     v.sort();
     v
 }
@@ -75,11 +81,24 @@ pub fn notify(user: &str, title: &str, body: &str) {
     };
     let bus = format!("unix:path=/run/user/{uid}/bus");
     let ok = Command::new("runuser")
-        .args(["-u", user, "--", "env", &format!("DBUS_SESSION_BUS_ADDRESS={bus}"), "notify-send", "-a", "osm-update", title, body])
+        .args([
+            "-u",
+            user,
+            "--",
+            "env",
+            &format!("DBUS_SESSION_BUS_ADDRESS={bus}"),
+            "notify-send",
+            "-a",
+            "osm-update",
+            title,
+            body,
+        ])
         .status()
         .map(|s| s.success())
         .unwrap_or(false);
     if !ok {
-        eprintln!("note: desktop notification failed (is {user} logged in? is notify-send installed?). The result is still in the status file.");
+        eprintln!(
+            "note: desktop notification failed (is {user} logged in? is notify-send installed?). The result is still in the status file."
+        );
     }
 }

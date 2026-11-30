@@ -44,3 +44,20 @@ check_news = true
 notify_user = "osm"
 notify_on_success = false
 stuck_notify_days = 3
+
+# Network courtesy: your traffic always wins. While you use the network
+# (above busy_kbps for busy_seconds in a row), the download is frozen in place
+# and continues once the network has been quiet for idle_seconds. Short blips
+# like a page load are ignored. Set yield_to_traffic = false to turn it off.
+yield_to_traffic = true
+busy_kbps = 250
+busy_seconds = 6
+idle_seconds = 60
+
+# false (default): pacman downloads as the unprivileged `alpm` user
+# (DownloadUser in pacman.conf). A package cut off mid-download (power loss,
+# connection drop, the 30-min cap) starts over next time.
+# true: osm-update's downloads skip DownloadUser so a cut-off package resumes
+# from its .part file. Better on slow, unreliable internet, but those
+# downloads run as root. Packages are signature-checked before install either way.
+resumable_downloads = false

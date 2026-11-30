@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Runs CI before every commit. A failing check blocks the commit.
+# Enabled per clone with:  git config core.hooksPath .githooks
+# Skip once in an emergency:  git commit --no-verify
+echo "pre-commit: running CI (./ci.sh)"
+exec "$(git rev-parse --show-toplevel)/ci.sh"

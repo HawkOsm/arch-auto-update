@@ -22,6 +22,11 @@ pub struct Config {
     pub notify_user: String,
     pub notify_on_success: bool,
     pub stuck_notify_days: u64,
+    pub yield_to_traffic: bool,
+    pub busy_kbps: u64,
+    pub busy_seconds: u64,
+    pub idle_seconds: u64,
+    pub resumable_downloads: bool,
 }
 
 impl Config {
@@ -34,7 +39,7 @@ impl Config {
                     format!("cannot read the config file {}", path.display()),
                     e.to_string(),
                     format!("check its permissions: ls -l {}", path.display()),
-                ))
+                ));
             }
         };
         let cfg: Config = toml::from_str(&text).map_err(|e| {
