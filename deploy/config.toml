@@ -38,10 +38,11 @@ min_free_gib = 3
 # run  sudo pacman -Syu  yourself, and the hold clears on its own.
 check_news = true
 
-# Desktop notifications go to this user (empty = never notify). By default you
-# are only told when something needs you: a held batch, a failure, or a cycle
+# Desktop notifications go to this user (empty = never notify). The installer
+# fills in the user who ran `sudo bash deploy/install.sh`. By default you are
+# only told when something needs you: a held batch, a failure, or a cycle
 # stuck without progress for `stuck_notify_days`.
-notify_user = "osm"
+notify_user = ""
 notify_on_success = false
 stuck_notify_days = 3
 

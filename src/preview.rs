@@ -35,8 +35,15 @@ pub fn show(cfg: &Config, from_file: bool, machine: &mut dyn Machine) -> Res<()>
     let mut st = update_cycle::status(machine, Outcome::InProgress, "");
     let reasons = update_cycle::hold_reasons(cfg, machine, &pending, &mut st);
     println!("\npending now: {} updates, {} already downloaded", pending.len(), machine.downloaded(&pending));
+    let recovery = machine.recovery_packages();
     for p in &pending {
-        let mark = if cfg.held_by(&p.name).is_some() { "  HOLD" } else { "" };
+        let mark = if cfg.held_by(&p.name).is_some() {
+            "  HOLD"
+        } else if recovery.contains(&p.name) {
+            "  HOLD (recovery path)"
+        } else {
+            ""
+        };
         println!("  {:<32} {} -> {}{}", p.name, p.from, p.to, mark);
     }
     if reasons.is_empty() {

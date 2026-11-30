@@ -7,6 +7,7 @@ mod link;
 mod netlink;
 pub mod news;
 pub mod pacman;
+pub mod recovery;
 
 use crate::download::Rules;
 use crate::problem::Res;
@@ -71,6 +72,9 @@ impl Machine for RealMachine {
     }
     fn stale_programs(&mut self) -> Vec<String> {
         host::stale_programs().into_keys().collect()
+    }
+    fn recovery_packages(&mut self) -> Vec<String> {
+        recovery::packages()
     }
     fn notify(&mut self, title: &str, body: &str) {
         host::notify(&self.notify_user, title, body)

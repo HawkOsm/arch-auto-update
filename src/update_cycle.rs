@@ -81,6 +81,9 @@ pub trait Machine {
     fn pacnew_files(&mut self) -> Vec<String>;
     fn stale_programs(&mut self) -> Vec<String>;
     fn notify(&mut self, title: &str, body: &str);
+    /// Packages a text-console login, sudo and pacman need. Never installed
+    /// automatically, so you always keep the tools to repair anything else.
+    fn recovery_packages(&mut self) -> Vec<String>;
 }
 
 // ---------------------------------------------------------------- messages
@@ -97,7 +100,7 @@ pub fn interrupted() -> Problem {
     Problem::new(
         "an earlier package install was interrupted",
         "/var/lib/pacman/db.lck exists but no pacman is running: a transaction was cut off (power loss or crash), so some packages may be half-upgraded",
-        "finish it by hand: sudo rm /var/lib/pacman/db.lck && sudo pacman -Syu   (if programs fail to start afterwards, see computer-check/fixes/rescue-notes.md)",
+        "finish it by hand: sudo rm /var/lib/pacman/db.lck && sudo pacman -Syu   (if programs fail to start afterwards, reinstall the packages listed in /var/log/pacman.log for that time with: sudo pacman -S <names>)",
     )
 }
 
@@ -144,6 +147,16 @@ pub fn hold_reasons(cfg: &Config, m: &mut dyn Machine, pending: &[Pending], st: 
             st.held_by.len(),
             st.held_by.iter().take(6).cloned().collect::<Vec<_>>().join(", ")
         ));
+    }
+    let recovery = m.recovery_packages();
+    let rescue: Vec<String> = pending.iter().filter(|p| recovery.contains(&p.name)).map(|p| p.name.clone()).collect();
+    if !rescue.is_empty() {
+        reasons.push(format!(
+            "{} package(s) your console login, sudo or pacman need: {}",
+            rescue.len(),
+            rescue.iter().take(6).cloned().collect::<Vec<_>>().join(", ")
+        ));
+        st.held_by.extend(rescue.into_iter().map(|n| format!("{n} (recovery path)")));
     }
     if cfg.check_news {
         let since = m.last_full_upgrade();

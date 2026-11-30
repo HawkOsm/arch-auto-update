@@ -1,5 +1,8 @@
 # osm-update
 
+**[github.com/HawkOsm/arch-auto-update](https://github.com/HawkOsm/arch-auto-update)**,
+version 0.0.1, GPL-3.0-or-later.
+
 Background Arch update handler. A ~700 KB Rust binary, no arguments, nothing
 running between wakes.
 
@@ -13,7 +16,7 @@ an **update cycle** and exits:
 |---|---|
 | **Done** | Nothing, until `cycle_days` (7) after the last cycle **started**. Not tied to a clock time, so it works however rarely the laptop is on at night |
 | **Downloading** | Downloads for at most `max_minutes_per_run` (30), keeping every finished package. Shutdown, sleep or a dead connection only pause it: the next wake continues with what's missing. When everything is downloaded: install, or hold |
-| **Held** | Nothing. The batch contains a protected package (kernel, NVIDIA, tuxedo, firmware, mesa, Hyprland, Qt, systemd, glibc…) or there's new Arch news. You get **one** notification; running `sudo pacman -Syu` yourself ends the cycle |
+| **Held** | Nothing. The batch contains a protected package (kernel, NVIDIA, tuxedo, firmware, mesa, Hyprland, Qt, systemd, glibc…), a **recovery-path** package (see below), or there's new Arch news. You get **one** notification; running `sudo pacman -Syu` yourself ends the cycle |
 
 **Downloading is one package per pacman call.** With `DownloadUser = alpm`
 (pacman 7), pacman downloads into a temporary `download-XXXX` folder and
@@ -58,6 +61,18 @@ its `.part` file instead of starting over (tested: 20 MB → 33 MB on the next
 run, not from zero). This helps a lot on slow, dropping internet with big
 packages, but those downloads then run as root instead of the `alpm` user.
 Packages are signature-checked before install either way.
+
+**The recovery path is never installed automatically.** Every package a
+text-console login (Ctrl+Alt+F3), `sudo` and `pacman` need is held,
+whatever the HOLD list says. The list is **computed on every wake from this
+machine** (`platform/recovery.rs`): the console-login, shell, `sudo`, `su`,
+`passwd`, `pacman` and `rm` programs, the PAM modules their login configs
+load (following `include` lines), every shared library all of those load
+(`ldd`), and the owners of `/etc/pam.d`, mapped to packages with
+`pacman -Qqo`. On this laptop that's 51 packages. A built-in fallback list is
+always held too, so a failure to compute can only hold *more*. So an
+automatic install can't take away the tools you'd use to repair anything
+else.
 
 **Installing** happens only when everything is downloaded, nothing is held,
 and the laptop is on AC. It installs **exactly the list that was checked**:
@@ -179,6 +194,7 @@ news. Scenarios:
 | network always busy | never downloads; one "stuck" notice after 3 days |
 | power loss mid-install | reported once, never blindly retried |
 | kernel published between check and install | not installed; held at the next cycle |
+| recovery-path package (`shadow`) in the batch | never installed automatically |
 | second interruption | lock removed by hand, then power lost again: reported again |
 | power loss at **every** point | the cycle is replayed with the crash at call 1, 2, 3… until crash-free |
 | cycle cadence | 60 days: a new cycle never starts sooner than 7 days after the last one |

@@ -1,6 +1,6 @@
 [Unit]
 Description=osm-update: one step of the weekly Arch update cycle
-Documentation=file:///home/osm/Projects/Tools/computer-check/update-handler/README.md
+Documentation=https://github.com/HawkOsm/arch-auto-update
 Wants=network-online.target
 After=network-online.target
 

@@ -1,7 +1,10 @@
 [package]
 name = "osm-update"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2024"
+description = "Background Arch Linux updates: downloads that yield to your network, installs that never touch your recovery path"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/HawkOsm/arch-auto-update"
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }

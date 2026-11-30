@@ -15,6 +15,10 @@ install -Dm755 "$bin" /usr/local/bin/osm-update
 if [[ ! -e /etc/osm-update/config.toml ]]; then
   install -d /etc/osm-update
   install -m644 "$here/deploy/config.toml" /etc/osm-update/config.toml
+  if [[ -n "${SUDO_USER:-}" ]]; then
+    sed -i "s/^notify_user = \"\"/notify_user = \"$SUDO_USER\"/" /etc/osm-update/config.toml
+    echo "notifications will go to: $SUDO_USER"
+  fi
   echo "wrote default rules to /etc/osm-update/config.toml"
 else
   echo "kept your existing /etc/osm-update/config.toml"

@@ -56,6 +56,8 @@ pub struct Fake {
     pub release_after_check: Vec<(String, String)>,
     /// The list the last check returned.
     pub checked: Vec<Pending>,
+    /// The fake machine's recovery path (console login, sudo, pacman).
+    pub recovery: Vec<String>,
     pub installs: u32,
     pub manual_upgrades: u32,
     pub rng: Rng,
@@ -89,6 +91,7 @@ impl Fake {
             user_busy: false,
             release_after_check: vec![],
             checked: vec![],
+            recovery: ["pam", "shadow", "sudo", "bash", "util-linux"].map(String::from).to_vec(),
             installs: 0,
             manual_upgrades: 0,
             rng: Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1),
@@ -236,6 +239,8 @@ impl Machine for Fake {
         assert_eq!(missing, 0, "INVARIANT: install started with {missing} package(s) not downloaded");
         let held: Vec<_> = batch.iter().filter(|p| self.cfg.held_by(&p.name).is_some()).map(|p| p.name.clone()).collect();
         assert!(held.is_empty(), "INVARIANT: protected package(s) installed unattended: {held:?}");
+        let rescue: Vec<_> = batch.iter().filter(|p| self.recovery.contains(&p.name)).map(|p| p.name.clone()).collect();
+        assert!(rescue.is_empty(), "INVARIANT: recovery-path package(s) installed unattended: {rescue:?}");
         let unread = self.news.iter().filter(|(t, _)| self.last_upgrade.is_none_or(|u| *t > u)).count();
         assert_eq!(unread, 0, "INVARIANT: installed with {unread} unread Arch news post(s)");
 
@@ -266,6 +271,10 @@ impl Machine for Fake {
     fn stale_programs(&mut self) -> Vec<String> {
         self.tick();
         vec![]
+    }
+    fn recovery_packages(&mut self) -> Vec<String> {
+        self.tick();
+        self.recovery.clone()
     }
     fn notify(&mut self, title: &str, _body: &str) {
         self.notes.push((title.to_string(), self.now));

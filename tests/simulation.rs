@@ -143,6 +143,20 @@ fn kernel_published_between_check_and_install_is_not_installed() {
 }
 
 #[test]
+fn recovery_path_package_is_never_installed_automatically() {
+    // A batch with `shadow` (passwords) in it, like today's real updates.
+    let mut f = Fake::new(15);
+    f.release_many(5, "2-1");
+    f.release("shadow", "4.19-1");
+    for _ in 0..24 * 2 {
+        wake(&mut f);
+        f.hour();
+    }
+    assert_eq!(f.installs, 0, "a batch touching the console-login/sudo/pacman path waits for you");
+    assert_eq!(f.count(TITLE_HELD), 1);
+}
+
+#[test]
 fn arch_news_holds_the_batch() {
     let mut f = Fake::new(4);
     f.release_many(5, "2-1");
