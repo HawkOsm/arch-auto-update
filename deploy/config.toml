@@ -1,0 +1,32 @@
+# osm-update rules, installed to /etc/osm-update/config.toml.
+# Edit, then preview the effect by running  osm-update  as your normal user.
+
+# Packages that must never be upgraded unattended. If any pending update
+# matches, the WHOLE batch is held (Arch does not allow partial upgrades) and
+# you are told to run it yourself. `*` matches any characters.
+hold = [
+  "linux", "linux-lts", "linux-headers", "linux-lts-headers", "linux-firmware*",
+  "nvidia*", "lib32-nvidia*", "tuxedo-*",
+  "hypr*", "aquamarine", "xdg-desktop-portal-hyprland",
+  "mesa", "lib32-mesa", "vulkan-*",
+  "systemd", "systemd-libs", "glibc", "lib32-glibc",
+  "qt6-base", "qt6-declarative", "qt6-wayland", "quickshell*",
+  "mkinitcpio", "intel-ucode", "pacman",
+]
+
+# Installs only happen inside this local-time window ("HH:MM-HH:MM", may wrap
+# past midnight). Outside it, updates are only pre-downloaded.
+install_window = "02:00-07:00"
+
+# Never install on battery.
+require_ac = true
+
+# Minimum free space on /var/cache/pacman before downloading or installing.
+min_free_gib = 3
+
+# Hold if Arch news was posted after your last full upgrade. Read the news,
+# run  sudo pacman -Syu  yourself, and the hold clears on its own.
+check_news = true
+
+# Desktop user to notify after a run (leave empty to disable notifications).
+notify_user = "osm"

@@ -1,0 +1,13 @@
+[Unit]
+Description=osm-update: pre-download and (when safe) install Arch updates
+Documentation=file:///home/osm/Projects/Tools/computer-check/update-handler/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/osm-update
+# Stay out of the way: lowest CPU and disk priority.
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
